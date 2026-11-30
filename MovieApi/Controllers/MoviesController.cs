@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MovieApi.Data;
+using MovieApi.DTOs;
 using MovieApi.Models;
 
 namespace MovieApi.Controllers
@@ -17,60 +18,218 @@ namespace MovieApi.Controllers
         }
 
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<Movie>>> GetMovies()
+        public async Task<ActionResult<IEnumerable<MovieDto>>> GetMovies(
+            [FromQuery] string? genre,
+            [FromQuery] int? year,
+            [FromQuery] string? actor)
         {
-            return await _context.Movies.ToListAsync();
+            IQueryable<Movie> query = _context.Movies.AsNoTracking();
+
+            if (!string.IsNullOrWhiteSpace(genre))
+            {
+                query = query.Where(m => m.Genre.ToLower() == genre.ToLower());
+            }
+
+            if (year.HasValue)
+            {
+                query = query.Where(m => m.Year == year.Value);
+            }
+
+            if (!string.IsNullOrWhiteSpace(actor))
+            {
+                query = query.Where(m => m.Actors.Any(a => a.Name.ToLower().Contains(actor.ToLower())));
+            }
+
+            var movies = await query
+                .Select(m => new MovieDto
+                {
+                    Id = m.Id,
+                    Title = m.Title,
+                    Year = m.Year,
+                    Genre = m.Genre,
+                    Duration = m.Duration
+                })
+                .ToListAsync();
+
+            return Ok(movies);
         }
 
         [HttpGet("{id}")]
-        public async Task<ActionResult<Movie>> GetMovie(int id)
+        public async Task<IActionResult> GetMovie(int id, [FromQuery] bool withactors = false)
         {
-            var movie = await _context.Movies.FindAsync(id);
+            if (withactors)
+            {
+                var movieWithActors = await _context.Movies
+                    .AsNoTracking()
+                    .Where(m => m.Id == id)
+                    .Select(m => new
+                    {
+                        m.Id,
+                        m.Title,
+                        m.Year,
+                        m.Genre,
+                        m.Duration,
+                        Actors = m.Actors.Select(a => new ActorDto
+                        {
+                            Id = a.Id,
+                            Name = a.Name,
+                            BirthYear = a.BirthYear
+                        }).ToList()
+                    })
+                    .FirstOrDefaultAsync();
+
+                if (movieWithActors == null)
+                {
+                    return NotFound();
+                }
+
+                return Ok(movieWithActors);
+            }
+
+            var movie = await _context.Movies
+                .AsNoTracking()
+                .Where(m => m.Id == id)
+                .Select(m => new MovieDto
+                {
+                    Id = m.Id,
+                    Title = m.Title,
+                    Year = m.Year,
+                    Genre = m.Genre,
+                    Duration = m.Duration
+                })
+                .FirstOrDefaultAsync();
 
             if (movie == null)
             {
                 return NotFound();
             }
 
-            return movie;
+            return Ok(movie);
         }
 
-        [HttpPut("{id}")]
-        public async Task<IActionResult> PutMovie(int id, Movie movie)
+        [HttpGet("{id}/details")]
+        public async Task<ActionResult<MovieDetailDto>> GetMovieDetails(int id)
         {
-            if (id != movie.Id)
-            {
-                return BadRequest();
-            }
-
-            _context.Entry(movie).State = EntityState.Modified;
-
-            try
-            {
-                await _context.SaveChangesAsync();
-            }
-            catch (DbUpdateConcurrencyException)
-            {
-                if (!MovieExists(id))
+            var movieDetail = await _context.Movies
+                .AsNoTracking()
+                .Where(m => m.Id == id)
+                .Select(m => new MovieDetailDto
                 {
-                    return NotFound();
-                }
-                else
-                {
-                    throw;
-                }
+                    Id = m.Id,
+                    Title = m.Title,
+                    Year = m.Year,
+                    Genre = m.Genre,
+                    Duration = m.Duration,
+                    Details = m.Details == null ? null : new MovieDetailsDto
+                    {
+                        Id = m.Details.Id,
+                        Synopsis = m.Details.Synopsis,
+                        Language = m.Details.Language,
+                        Budget = m.Details.Budget
+                    },
+                    Reviews = m.Reviews.Select(r => new ReviewDto
+                    {
+                        Id = r.Id,
+                        ReviewerName = r.ReviewerName,
+                        Comment = r.Comment,
+                        Rating = r.Rating
+                    }).ToList(),
+                    Actors = m.Actors.Select(a => new ActorDto
+                    {
+                        Id = a.Id,
+                        Name = a.Name,
+                        BirthYear = a.BirthYear
+                    }).ToList()
+                })
+                .FirstOrDefaultAsync();
+
+            if (movieDetail == null)
+            {
+                return NotFound();
             }
 
-            return NoContent();
+            return Ok(movieDetail);
         }
 
         [HttpPost]
-        public async Task<ActionResult<Movie>> PostMovie(Movie movie)
+        public async Task<ActionResult<MovieDto>> PostMovie(MovieCreateDto dto)
         {
+            var movie = new Movie
+            {
+                Title = dto.Title,
+                Year = dto.Year,
+                Genre = dto.Genre,
+                Duration = dto.Duration
+            };
+
+            if (!string.IsNullOrWhiteSpace(dto.Synopsis) ||
+                !string.IsNullOrWhiteSpace(dto.Language) ||
+                dto.Budget.HasValue)
+            {
+                movie.Details = new MovieDetails
+                {
+                    Synopsis = dto.Synopsis ?? string.Empty,
+                    Language = dto.Language ?? string.Empty,
+                    Budget = dto.Budget ?? 0
+                };
+            }
+
             _context.Movies.Add(movie);
             await _context.SaveChangesAsync();
 
-            return CreatedAtAction(nameof(GetMovie), new { id = movie.Id }, movie);
+            var resultDto = new MovieDto
+            {
+                Id = movie.Id,
+                Title = movie.Title,
+                Year = movie.Year,
+                Genre = movie.Genre,
+                Duration = movie.Duration
+            };
+
+            return CreatedAtAction(nameof(GetMovie), new { id = movie.Id }, resultDto);
+        }
+
+        [HttpPut("{id}")]
+        public async Task<IActionResult> PutMovie(int id, MovieUpdateDto dto)
+        {
+            var movie = await _context.Movies
+                .Include(m => m.Details)
+                .FirstOrDefaultAsync(m => m.Id == id);
+
+            if (movie == null)
+            {
+                return NotFound();
+            }
+
+            movie.Title = dto.Title;
+            movie.Year = dto.Year;
+            movie.Genre = dto.Genre;
+            movie.Duration = dto.Duration;
+
+            if (!string.IsNullOrWhiteSpace(dto.Synopsis) ||
+                !string.IsNullOrWhiteSpace(dto.Language) ||
+                dto.Budget.HasValue)
+            {
+                if (movie.Details == null)
+                {
+                    movie.Details = new MovieDetails
+                    {
+                        Synopsis = dto.Synopsis ?? string.Empty,
+                        Language = dto.Language ?? string.Empty,
+                        Budget = dto.Budget ?? 0
+                    };
+                }
+                else
+                {
+                    movie.Details.Synopsis = dto.Synopsis ?? movie.Details.Synopsis;
+                    movie.Details.Language = dto.Language ?? movie.Details.Language;
+                    movie.Details.Budget = dto.Budget ?? movie.Details.Budget;
+                }
+            }
+
+            await _context.SaveChangesAsync();
+
+            return NoContent();
         }
 
         [HttpDelete("{id}")]
@@ -86,11 +245,6 @@ namespace MovieApi.Controllers
             await _context.SaveChangesAsync();
 
             return NoContent();
-        }
-
-        private bool MovieExists(int id)
-        {
-            return _context.Movies.Any(e => e.Id == id);
         }
     }
 }

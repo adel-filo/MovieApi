@@ -15,6 +15,10 @@ namespace MovieApi.Data
         public DbSet<Review> Reviews { get; set; } = null!;
         public DbSet<Actor> Actors { get; set; } = null!;
         public DbSet<MovieActor> MovieActors { get; set; } = null!;
+        public DbSet<Director> Directors { get; set; } = null!;
+        public DbSet<Country> Countries { get; set; } = null!;
+        public DbSet<Genre> Genres { get; set; } = null!;
+        public DbSet<MovieGenre> MovieGenres { get; set; } = null!;
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -32,6 +36,30 @@ namespace MovieApi.Data
                 .HasOne(ma => ma.Actor)
                 .WithMany(a => a.MovieActors)
                 .HasForeignKey(ma => ma.ActorId);
+
+            modelBuilder.Entity<Movie>()
+                .HasOne(m => m.Director)
+                .WithMany(d => d.Movies)
+                .HasForeignKey(m => m.DirectorId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            modelBuilder.Entity<Movie>()
+                .HasOne(m => m.Country)
+                .WithMany(c => c.Movies)
+                .HasForeignKey(m => m.CountryId)
+                .OnDelete(DeleteBehavior.SetNull);
+            modelBuilder.Entity<MovieGenre>()
+                .HasKey(mg => new { mg.MovieId, mg.GenreId });
+
+            modelBuilder.Entity<MovieGenre>()
+                .HasOne(mg => mg.Movie)
+                .WithMany(m => m.MovieGenres)
+                .HasForeignKey(mg => mg.MovieId);
+
+            modelBuilder.Entity<MovieGenre>()
+                .HasOne(mg => mg.Genre)
+                .WithMany(g => g.MovieGenres)
+                .HasForeignKey(mg => mg.GenreId);
         }
     }
 }

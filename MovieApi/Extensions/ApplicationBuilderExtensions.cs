@@ -39,7 +39,11 @@ namespace MovieApi.Extensions
                         new Review { ReviewerName = "Anna", Comment = "An unforgettable classic.", Rating = 5 },
                         new Review { ReviewerName = "Erik", Comment = "Great storytelling and soundtrack.", Rating = 5 }
                     },
-                    Actors = new List<Actor> { tomHanks, robinWright }
+                    MovieActors = new List<MovieActor>
+                        {
+                            new MovieActor { Actor = tomHanks, Role = "Forrest Gump" },
+                            new MovieActor { Actor = robinWright, Role = "Jenny Curran" }
+                        }
                 },
                 new Movie
                 {
@@ -57,7 +61,11 @@ namespace MovieApi.Extensions
                     {
                         new Review { ReviewerName = "Sara", Comment = "Powerful performances throughout.", Rating = 4 }
                     },
-                    Actors = new List<Actor> { brendanFraser, sadieSink }
+                    MovieActors = new List<MovieActor>
+                        {
+                            new MovieActor { Actor = brendanFraser, Role = "Charlie" },
+                            new MovieActor { Actor = sadieSink, Role = "Ellie" }
+                        }
                 }
             };
 

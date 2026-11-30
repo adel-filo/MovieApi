@@ -37,7 +37,7 @@ namespace MovieApi.Controllers
 
             if (!string.IsNullOrWhiteSpace(actor))
             {
-                query = query.Where(m => m.Actors.Any(a => a.Name.ToLower().Contains(actor.ToLower())));
+                query = query.Where(m => m.MovieActors.Any(ma => ma.Actor.Name.ToLower().Contains(actor.ToLower())));
             }
 
             var movies = await query
@@ -69,11 +69,12 @@ namespace MovieApi.Controllers
                         m.Year,
                         m.Genre,
                         m.Duration,
-                        Actors = m.Actors.Select(a => new ActorDto
+                        Actors = m.MovieActors.Select(ma => new ActorDto
                         {
-                            Id = a.Id,
-                            Name = a.Name,
-                            BirthYear = a.BirthYear
+                            Id = ma.Actor.Id,
+                            Name = ma.Actor.Name,
+                            BirthYear = ma.Actor.BirthYear,
+                            Role = ma.Role
                         }).ToList()
                     })
                     .FirstOrDefaultAsync();
@@ -134,11 +135,12 @@ namespace MovieApi.Controllers
                         Comment = r.Comment,
                         Rating = r.Rating
                     }).ToList(),
-                    Actors = m.Actors.Select(a => new ActorDto
+                    Actors = m.MovieActors.Select(ma => new ActorDto
                     {
-                        Id = a.Id,
-                        Name = a.Name,
-                        BirthYear = a.BirthYear
+                        Id = ma.Actor.Id,
+                        Name = ma.Actor.Name,
+                        BirthYear = ma.Actor.BirthYear,
+                        Role = ma.Role
                     }).ToList()
                 })
                 .FirstOrDefaultAsync();

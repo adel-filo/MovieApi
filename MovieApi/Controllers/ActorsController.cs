@@ -94,33 +94,44 @@ namespace MovieApi.Controllers
             return NoContent();
         }
 
-        [HttpPost("/api/movies/{movieId}/actors/{actorId}")]
-        public async Task<IActionResult> AddActorToMovie(int movieId, int actorId)
+        [HttpPost("/api/movies/{movieId}/actors")]
+        public async Task<IActionResult> AddActorToMovie(int movieId, MovieActorCreateDto dto)
         {
-            var movie = await _context.Movies
-                .Include(m => m.Actors)
-                .FirstOrDefaultAsync(m => m.Id == movieId);
-
-            if (movie == null)
+            var movieExists = await _context.Movies.AnyAsync(m => m.Id == movieId);
+            if (!movieExists)
             {
                 return NotFound($"Movie with ID {movieId} not found.");
             }
 
-            var actor = await _context.Actors.FindAsync(actorId);
-            if (actor == null)
+            var actorExists = await _context.Actors.AnyAsync(a => a.Id == dto.ActorId);
+            if (!actorExists)
             {
-                return NotFound($"Actor with ID {actorId} not found.");
+                return NotFound($"Actor with ID {dto.ActorId} not found.");
             }
 
-            if (movie.Actors.Any(a => a.Id == actorId))
+            var alreadyAssigned = await _context.MovieActors
+                .AnyAsync(ma => ma.MovieId == movieId && ma.ActorId == dto.ActorId);
+            if (alreadyAssigned)
             {
-                return BadRequest("Actor is already linked to this movie.");
+                return BadRequest("Actor is already assigned to this movie.");
             }
 
-            movie.Actors.Add(actor);
+            var movieActor = new MovieActor
+            {
+                MovieId = movieId,
+                ActorId = dto.ActorId,
+                Role = dto.Role
+            };
+
+            _context.MovieActors.Add(movieActor);
             await _context.SaveChangesAsync();
 
-            return NoContent();
+            return Created($"/api/movies/{movieId}/details", new
+            {
+                movieActor.MovieId,
+                movieActor.ActorId,
+                movieActor.Role
+            });
         }
     }
 }

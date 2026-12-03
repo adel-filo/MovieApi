@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
-using MovieApi.Data;
-using MovieApi.Extensions;
+using MovieData.Data;
+using MovieData.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
 

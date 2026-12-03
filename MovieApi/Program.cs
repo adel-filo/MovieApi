@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
+using MovieCore.DomainContracts;
 using MovieData.Data;
 using MovieData.Extensions;
+using MovieData.Repositories;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -12,6 +14,8 @@ builder.Services.AddOpenApi();
 
 builder.Services.AddDbContext<MovieContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("MovieContext")));
+
+builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 
 var app = builder.Build();
 
